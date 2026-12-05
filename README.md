@@ -6,7 +6,7 @@ The public-facing SiFi Bridge repository
 
 ### Quick Install
 
-The install scripts check the downloaded archive against the release's `SHA256SUMS` and stop without installing anything if it does not match.
+The install scripts check the downloaded archive against the release's `SHA256SUMS` and stop without installing anything if it does not match. Releases older than 3.0 have no `SHA256SUMS`, so they are installed with a warning instead.
 
 #### Linux/macOS
 

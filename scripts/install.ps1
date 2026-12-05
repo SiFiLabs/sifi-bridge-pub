@@ -83,11 +83,14 @@ function Test-Checksum {
 
     Write-Info "Verifying checksum..."
 
+    # A release without the file (older ones) is installed with a warning; a
+    # hash that does not match is refused.
     try {
         Invoke-WebRequest -Uri $sumsUrl -OutFile $sumsPath -UseBasicParsing
     }
     catch {
-        throw "Failed to download SHA256SUMS for ${Version}: $_"
+        Write-Warning-Custom "No SHA256SUMS found for ${Version}; installing without verifying the download"
+        return
     }
 
     $expected = $null

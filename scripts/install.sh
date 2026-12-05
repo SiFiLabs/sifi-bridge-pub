@@ -93,7 +93,9 @@ sha256_of() {
     fi
 }
 
-# Check a downloaded archive against the release's SHA256SUMS
+# Check a downloaded archive against the release's SHA256SUMS. A release
+# without the file (older ones) is installed with a warning; a hash that does
+# not match is refused.
 verify_checksum() {
     local archive="$1"
     local version="$2"
@@ -106,8 +108,8 @@ verify_checksum() {
     print_info "Verifying checksum..."
 
     if ! curl -fsSL -o "$sums" "$sums_url"; then
-        print_error "Failed to download SHA256SUMS for ${version}"
-        return 1
+        print_warning "No SHA256SUMS found for ${version}; installing without verifying the download"
+        return 0
     fi
 
     local expected
