@@ -51,14 +51,14 @@ By default, this installs to `$env:LOCALAPPDATA\Programs\SiFiBridge`. To install
 Each release includes `SHA256SUMS`, the SHA-256 hash of every file in the release, and `SHA256SUMS.minisig`, a signature over it made with the SiFi Labs release key:
 
 ```
-<RELEASE PUBLIC KEY>
+RWR9mUVud272bKniVDfnZeBzj/XsPheO4WOnkVYTy/eoMcowzN8EtzJi
 ```
 
 1. Download `SHA256SUMS`, `SHA256SUMS.minisig` and your archive into the same folder.
 2. Check the signature with [minisign](https://jedisct1.github.io/minisign/):
 
    ```bash
-   minisign -Vm SHA256SUMS -P <RELEASE PUBLIC KEY>
+   minisign -Vm SHA256SUMS -P RWR9mUVud272bKniVDfnZeBzj/XsPheO4WOnkVYTy/eoMcowzN8EtzJi
    ```
 
    It must print `Signature and comment signature verified`, and the trusted comment must name the version you downloaded, for example `sifibridge 3.0.0`.
