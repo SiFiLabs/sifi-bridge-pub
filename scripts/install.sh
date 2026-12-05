@@ -81,6 +81,55 @@ get_latest_version() {
     echo "$version"
 }
 
+# Print the SHA-256 of a file
+sha256_of() {
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "$1" | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "$1" | awk '{print $1}'
+    else
+        print_error "Neither sha256sum nor shasum is available to verify the download"
+        return 1
+    fi
+}
+
+# Check a downloaded archive against the release's SHA256SUMS
+verify_checksum() {
+    local archive="$1"
+    local version="$2"
+    local asset_name
+    asset_name=$(basename "$archive")
+    local sums
+    sums="$(dirname "$archive")/SHA256SUMS"
+    local sums_url="https://github.com/${REPO_OWNER}/${REPO_NAME}/releases/download/${version}/SHA256SUMS"
+
+    print_info "Verifying checksum..."
+
+    if ! curl -fsSL -o "$sums" "$sums_url"; then
+        print_error "Failed to download SHA256SUMS for ${version}"
+        return 1
+    fi
+
+    local expected
+    expected=$(awk -v name="$asset_name" '$2 == name || $2 == "*" name {print $1; exit}' "$sums")
+    if [ -z "$expected" ]; then
+        print_error "${asset_name} is not listed in SHA256SUMS"
+        return 1
+    fi
+
+    local actual
+    actual=$(sha256_of "$archive") || return 1
+
+    if [ "$(echo "$actual" | tr 'A-F' 'a-f')" != "$(echo "$expected" | tr 'A-F' 'a-f')" ]; then
+        print_error "Checksum mismatch for ${asset_name}"
+        print_error "  expected: ${expected}"
+        print_error "  actual:   ${actual}"
+        return 1
+    fi
+
+    print_info "Checksum OK"
+}
+
 # Function to download and install binary
 install_binary() {
     local platform="$1"
@@ -93,8 +142,14 @@ install_binary() {
     print_info "Downloading ${BINARY_NAME} ${version} for ${platform}..."
 
     # Download the asset
-    if ! curl -L -o "${temp_dir}/${asset_name}" "$download_url"; then
+    if ! curl -fL -o "${temp_dir}/${asset_name}" "$download_url"; then
         print_error "Failed to download ${asset_name}"
+        rm -rf "$temp_dir"
+        exit 1
+    fi
+
+    if ! verify_checksum "${temp_dir}/${asset_name}" "$version"; then
+        print_error "Not installing: the download could not be verified"
         rm -rf "$temp_dir"
         exit 1
     fi

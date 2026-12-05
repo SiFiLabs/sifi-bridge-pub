@@ -6,6 +6,8 @@ The public-facing SiFi Bridge repository
 
 ### Quick Install
 
+The install scripts check the downloaded archive against the release's `SHA256SUMS` and stop without installing anything if it does not match.
+
 #### Linux/macOS
 
 Run the following command to install the latest version:
@@ -43,6 +45,31 @@ By default, this installs to `$env:LOCALAPPDATA\Programs\SiFiBridge`. To install
    - Windows: `%LOCALAPPDATA%\Programs\SiFiBridge` or `C:\Program Files\SiFiBridge`
 4. Make it executable (Linux/macOS only): `chmod +x sifibridge`
 5. Add the directory to your PATH if needed
+
+### Verifying a download
+
+Each release includes `SHA256SUMS`, the SHA-256 hash of every file in the release, and `SHA256SUMS.minisig`, a signature over it made with the SiFi Labs release key:
+
+```
+<RELEASE PUBLIC KEY>
+```
+
+1. Download `SHA256SUMS`, `SHA256SUMS.minisig` and your archive into the same folder.
+2. Check the signature with [minisign](https://jedisct1.github.io/minisign/):
+
+   ```bash
+   minisign -Vm SHA256SUMS -P <RELEASE PUBLIC KEY>
+   ```
+
+   It must print `Signature and comment signature verified`, and the trusted comment must name the version you downloaded, for example `sifibridge 3.0.0`.
+3. Check your archive against the signed hashes:
+
+   ```bash
+   sha256sum -c --ignore-missing SHA256SUMS           # Linux
+   shasum -a 256 -c --ignore-missing SHA256SUMS       # macOS
+   ```
+
+   On Windows, compare the output of `Get-FileHash <archive>` in PowerShell with the archive's line in `SHA256SUMS`.
 
 ## CLI
 
