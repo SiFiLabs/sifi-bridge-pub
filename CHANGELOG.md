@@ -2,6 +2,15 @@
 
 This file summarizes the changes of every SiFi Bridge release.
 
+## 2.0.4 - 2026-12-14
+
+### Fixed
+
+- Fixed the PPG scaling when changing sensitivity during a recording. There may still be a short transient immediately after changing the parameter.
+- Fixed a rare case where a software event and button event emitted in the same BLE frame could be misinterpreted by Bridge.
+- A SiFiBand or SiFiBand Focus refuses ECG at 1000 or 2000 Hz, and accepts 250 and 500 Hz. BioPoint still accepts every ECG rate.
+- Fixed devices ignoring a start sent right after other commands.
+
 ## 2.0.3 - 2026-11-14
 
 ### Fixed
