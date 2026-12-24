@@ -2,6 +2,15 @@
 
 This file summarizes the changes of every SiFi Bridge release.
 
+## 2.0.5 - 2026-12-23
+
+### Fixed
+
+- Fixed recordings with the same start time replacing each other in the buffer, such as several started with the button. `> download-memory` now keeps each one as its own acquisition.
+- Fixed `> download-memory` replacing the device's settings with those of the last recording downloaded, which the next `> start` then used.
+- Fixed downloaded recordings stating the device's current memory mode, Bluetooth power, night mode and EDA excitation frequency instead of their own.
+- Fixed live PPG being offset by a constant when the sensitivity set before a recording was not `medium`. Live levels now match the downloaded recording, so they are lower at `low` and higher at `high` and `max`.
+
 ## 2.0.4 - 2026-12-14
 
 ### Fixed
