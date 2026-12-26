@@ -2,6 +2,16 @@
 
 This file summarizes the changes of every SiFi Bridge release.
 
+## 2.0.6 - 2026-12-26
+
+### Added
+
+- Added a message on stderr at `> start` when ECG and EMG record with different mains notch frequencies. The device has one for both, and uses EMG's.
+
+### Fixed
+
+- Fixed ECG recording with EMG's mains notch frequency when EMG was not recording, or with no notch at `--mains-notch 50` or `60` when EMG's was off.
+
 ## 2.0.5 - 2026-12-23
 
 ### Fixed
