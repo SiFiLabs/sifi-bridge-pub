@@ -70,6 +70,52 @@ function Get-LatestVersion {
     }
 }
 
+# Check a downloaded archive against the release's SHA256SUMS; throws on failure
+function Test-Checksum {
+    param(
+        [string]$ArchivePath,
+        [string]$Version
+    )
+
+    $assetName = Split-Path $ArchivePath -Leaf
+    $sumsPath = Join-Path (Split-Path $ArchivePath -Parent) "SHA256SUMS"
+    $sumsUrl = "https://github.com/${RepoOwner}/${RepoName}/releases/download/${Version}/SHA256SUMS"
+
+    Write-Info "Verifying checksum..."
+
+    # A release without the file (older ones) is installed with a warning; a
+    # hash that does not match is refused.
+    try {
+        Invoke-WebRequest -Uri $sumsUrl -OutFile $sumsPath -UseBasicParsing
+    }
+    catch {
+        Write-Warning-Custom "No SHA256SUMS found for ${Version}; installing without verifying the download"
+        return
+    }
+
+    $expected = $null
+    foreach ($line in Get-Content -Path $sumsPath) {
+        $parts = $line.Trim() -split '\s+', 2
+        if ($parts.Count -eq 2 -and $parts[1].TrimStart('*') -eq $assetName) {
+            $expected = $parts[0]
+            break
+        }
+    }
+
+    if ([string]::IsNullOrEmpty($expected)) {
+        throw "${assetName} is not listed in SHA256SUMS"
+    }
+
+    $actual = (Get-FileHash -Path $ArchivePath -Algorithm SHA256).Hash
+
+    # -ne is case-insensitive, and Get-FileHash returns upper-case hex
+    if ($actual -ne $expected) {
+        throw "Checksum mismatch for ${assetName} (expected ${expected}, got ${actual})"
+    }
+
+    Write-Info "Checksum OK"
+}
+
 # Function to download and install binary
 function Install-Binary {
     param(
@@ -90,6 +136,8 @@ function Install-Binary {
 
         # Download the asset
         Invoke-WebRequest -Uri $downloadUrl -OutFile $zipPath -UseBasicParsing
+
+        Test-Checksum -ArchivePath $zipPath -Version $Version
 
         Write-Info "Extracting archive..."
 
