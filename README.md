@@ -77,11 +77,35 @@ The SiFi Bridge CLI is currently closed-source. The official releases are expose
 
 For CLI usage, use `sifibridge --help` to see available options and subcommands.
 
-For REPL usage, use `sifibridge -p` followed by `>>> help` to see the REPL commands help page.
+For REPL usage, use `sifibridge -p` followed by `> help` to see the REPL commands help page.
 
-## Python wrapper
+## Python
 
-A freely available Python wrapper is available both on [GitHub](https://github.com/SiFiLabs/sifi-bridge-py) and on [PyPI](https://pypi.org/project/sifi-bridge-py/).
+The [`sifi-bridge-py`](https://pypi.org/project/sifi-bridge-py/) package runs the bridge inside Python and returns samples as numpy arrays. It needs Python 3.11 or later:
+
+```bash
+pip install sifi-bridge-py
+```
+
+```python
+import sifibridge
+
+bridge = sifibridge.Bridge()
+device = bridge.connect()          # first SiFi device found
+stream = device.subscribe()        # subscribe before you start
+device.start()
+for packet in stream:
+    if packet.packet_type == "ecg":
+        print(packet.channels["ecg"], packet.timestamps)  # numpy arrays, volts and seconds
+        break
+device.stop()
+```
+
+Version 3.0 replaced the 2.x package, which drove the `sifibridge` executable, so scripts written for 2.x need porting. The documentation is at [docs.sifilabs.com](https://docs.sifilabs.com/cli).
+
+## Changelog
+
+[CHANGELOG.md](CHANGELOG.md) covers the 3.x releases and every release before 3.0.0. The 2.x line continues with fixes, recorded in [CHANGELOG.md on the `v2` branch](https://github.com/SiFiLabs/sifi-bridge-pub/blob/v2/CHANGELOG.md).
 
 ## Troubleshooting
 
