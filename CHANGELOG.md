@@ -1,6 +1,105 @@
-# Change log
+# Change Log
 
 This file summarizes the changes of every SiFi Bridge release.
+
+## 3.0.0 - 2026-12-30
+
+This release includes a native Python package, device-clock timestamps with conversion to computer time, per-sensor LSL streams with events, and buffer commands that work one acquisition at a time. The Changed and Removed sections list what a script or analysis written for 2.0 must adapt to.
+
+### Added
+
+- Added the `sifibridge` Python package, installed with `pip install sifi-bridge-py`, which runs the bridge inside Python and returns samples as numpy arrays. It replaces the 2.x `sifi-bridge-py`, which drove the `sifibridge` executable, so scripts need porting; the package README describes the API.
+- Added `sifibridge list [ble|serial]`, which prints the devices in range and exits.
+- Added `-e/--exec` and `-s/--script` to run a sequence of REPL commands and exit, with `sleep` to hold an acquisition open: `sifibridge -e connect -e start -e 'sleep 10s' -e stop`.
+- Added device-clock timestamps on firmware 1.17 or later: each sample is timed by the device and corrected for its sensor's filter delay. `time_base` in `> info` and HDF5 exports is `device` for these, and `nominal` on older firmware, where timestamps count from the start at the nominal rate.
+- Added `> configure mains-frequency 50|60` and `mains_frequency` in `> info` and HDF5 exports: the frequency the mains notch removes, one for the whole device, 60 Hz by default.
+- Added conversion of device timestamps to computer time on firmware 1.17 or later, typically within 2 to 5 ms: `host_timestamps` in HDF5 exports, a `host_time` column in CSV exports, and the clock model as `clock` in `> info` and `> buffer info`.
+- Added a clock probe every 2 s during an acquisition on firmware 1.17 or later, to tighten that conversion. Turn probes off with `--no-clock-probes`.
+- Added timing records on firmware 1.17 or later: per frame, when it left the device and reached the computer, and about once a second, lost frames and each sensor's measured sample-rate error. `--timing` streams them as `timing_link`, `timing_epoch` and `timing_probe` packets, `> buffer info` summarizes them as `timing`, and HDF5 and CSV exports write them.
+- Added an `<id>-events` LSL marker stream, with `event` and `trigger_id` channels for button presses and software events, and channel labels, units and device details to every LSL stream's metadata.
+- Added `state` to each acquisition in `> buffer list` and `> buffer info`: `recording`, `complete`, or `interrupted` when a download broke off or the connection was lost.
+- Added to HDF5 exports the `units` of every channel, the event code legend as `codes`, `samples_lost` per sensor, `duration_s`, `end_datetime`, and the rest of the device configuration.
+- Added `<device>_<start>_info.json` beside a CSV export, with the start time and its UTC offset, each column's unit, and the device configuration.
+- Added `high_gain` to `> info` and HDF5 exports, so whether ECG and EMG ran at high gain can be read back.
+- Added `rssi`, the signal strength in dBm, and `serial_number` to BLE `list` entries. `connect` also accepts the serial number.
+- Added `--timeout` to `> connect`: how long to look for the device, in seconds, 5 by default.
+- Added `kind` to every error reply, such as `device_busy`, `unsupported` or `invalid_command`, to branch on without parsing `message`. A failed firmware update names the stage that failed.
+- Added Tab completion and hints to the REPL for commands, flags, setting values and devices, and the accepted values to the error for a bad setting value.
+- Added `lowpass`, the IMU's low-pass cutoff in Hz, to `> configure imu`, Python and HDF5 exports. Devices with an ICM45686 take `off`, the default, or the sampling rate divided by 4 to 128; devices with an ICM42688 take 42, 84, 126 or 170, the default.
+- Added `fs`, the PPG output rate `sps / avg`, to the `ppg` settings in `> info`.
+- Added `LICENSE` and `THIRD-PARTY-NOTICES.md` to the CLI archive and the Python wheel. The Python package's sources, type stubs and examples are MIT-licensed.
+
+### Changed
+
+- Changed `sifibridge dfu <HANDLE> <PATH>` to `sifibridge dfu [--handle <HANDLE>] <PATH>`. Without `--handle` it scans and asks to confirm the one device it finds; `--yes` skips the question.
+- Changed `> start --set-default` to a separate command: run `> save-button-config` before `> start`.
+- Changed `id` to `address` in `list` entries and `mac` to `address` on packets, holding the MAC, the macOS UUID or the serial port; `id` now always means the device id. The serial number is `serial_number` instead of `service_data.generic_name`, and `> list serial` lists only USB serial ports.
+- Changed the device model's key from `device` to `model` in `> info`, packets and REPL replies, and from `device_type` to `model` in HDF5 exports.
+- Changed `device` to `device_id` in `> buffer list` and `> buffer info`.
+- Changed the HDF5 `device_name` attribute to hold the device's name. The id it held before is now `device_id`.
+- Changed `battery_%` to `battery` in `> info` and on status packets. The value is still in percent.
+- Changed the SiFiBand's EMG from `emg_armband` to `emg`, as packet type, `> buffer pull --sensor` value and HDF5 group. Its channels are still `emg0` to `emg7`.
+- Changed setting names so `> info`, HDF5 exports and `> configure` agree: `filter.enabled`, `fc_low` and `fc_high` are now `bandpass`, `bandpass_low` and `bandpass_high`; `i_ir`, `i_r`, `i_g` and `i_b` are now `led_ir`, `led_red`, `led_green` and `led_blue`; `--sens` is now `--sensitivity` and `--acc-range` is `--accel-range`.
+- Changed `bw` in the `imu` settings of `> info` to `lowpass`. `bw` read 170 on every device; `lowpass` reads 0 on devices with an ICM45686, which record without a low-pass unless you set one.
+- Changed `enable_leds` to `night_mode` in `> info` and HDF5 exports, with the value inverted to match `> configure night`.
+- Changed `mains_notch` from a frequency per sensor to `on` or `off`, since the device has one frequency for all sensors. Replace `--mains-notch 50` with `> configure mains-frequency 50`.
+- Changed the EDA defaults of `dc_notch` and `mains_notch` from on to off, since firmware up to 1.18 does not apply either to EDA. EDA samples are unchanged. To set them on, use `> configure eda --dc-notch on --mains-notch on`.
+- Changed HDF5 exports to write each setting as `> configure` spells it, and `accel_range` as a number.
+- Changed `data` to `channels` on packets, in REPL, TCP and UDP JSON.
+- Changed `sample_rate` on packets to `fs`. On firmware 1.17 or later it is the rate the device states, which can differ from the configured rate; on older firmware it is still measured from packet arrivals, and is `null` instead of `0.0` on a sensor's first packet.
+- Changed JSON timestamps (`timestamps`, `received_at`, `start_time`) to be written to the microsecond, which shortens every data line.
+- Changed `nominal` timestamps to start one sample period in, such as 0.002 s at 500 Hz, instead of at 0. This affects firmware older than 1.17 and downloaded recordings. The copy of each sensor's first sample that was added at 0 is gone, so each sensor has one sample fewer and `duration_s` is one sample period shorter. To get the old series back, repeat the first sample at 0.
+- Changed `configuration` to `config` in `> info` replies.
+- Changed `> configure` replies to give the `config` entries the command changed, such as `{"memory_mode": "streaming"}`, instead of the command's arguments.
+- Changed `> configure memory` to refuse `device` and `both` on a SiFiBand or SiFiBand Focus, which have no onboard memory, with the error kind `unsupported`. Their `memory_mode` now reads `streaming` instead of `both`.
+- Changed the model of a device that has not identified itself from `Invalid` to `Unknown`, in `> info`, packets, LSL metadata and HDF5 exports.
+- Changed `help` over `--tcp-in` or piped input to answer `{"help": {"text": ...}}` on stdout, instead of printing the help to stderr.
+- Changed `device_state` values from the firmware's names, such as `connected_memory_ble_working`, to `idle`, `streaming`, `device`, `both` or `unknown`.
+- Changed packet `status` to say only whether the packet decoded: `ok`, `invalid` or `invalid_datetime`. A `memory` packet's `memory_event` now says what happened (`erased`, `download_completed`, ...), and status packets no longer report `recording`: read `device_state`.
+- Changed software events on firmware 1.17 or later to code 3, `software_trigger`, timed when the device received the command. `> event` returns each event's `trigger_id`, which the HDF5 `event` group records. Older firmware still sends code 2, `software`.
+- Changed settings to be refused with `device_busy` while a device records, because the device applies them only when an acquisition starts. The PPG LED currents and sensitivity can still change mid-recording.
+- Changed `> download-memory` to be refused with `device_busy` while the device records, since live samples ended up in the downloaded recordings. Run `> stop` first.
+- Changed `> download-memory` to keep the streamed copy of a recording instead of replacing it. Both are listed, and the new `origin` in `> buffer list`, `> buffer info` and exports says `streamed` or `downloaded`.
+- Changed export filenames of downloaded recordings to end their start time with `-downloaded`, such as `Left_Band_20260827T143005-downloaded_emg.csv`, so they never overwrite the streamed copy's files.
+- Changed a device downloading its memory to refuse every command except `disconnect` with `device_busy`.
+- Changed `> buffer export` to write the device's latest acquisition instead of all of them. Use `--id` for another one, or `--all` for every acquisition.
+- Changed `> buffer list` to one summary per acquisition: `id`, `device_id`, `device_name`, `start_time`, `duration_s`, `state`, `origin` and `sensors`. Sample counts moved to `> buffer info`, which also gives each sensor's `fs` (`null` for events), and the recording's settings as `config` in place of `device_config`.
+- Changed `start_time` in `> buffer list` and `> buffer info` from a local `"YYYY-MM-DD HH:MM:SS"` string to Unix epoch seconds, so a sample's absolute time is `start_time + timestamp`.
+- Changed `> buffer pull` to take `--start`/`--end` instead of `--from`/`--to`, and `--last-s` instead of `--last-seconds`. Its reply names each sensor's samples `channels` instead of `values`, and gives the sensor's `fs`.
+- Changed export filenames to start with the device's name instead of its id, such as `Left_Band_20260827T143005_emg.csv`.
+- Changed LSL output to one stream per sensor named `<id>-<sensor>`, such as `BP_4E99-ecg`, instead of one stream per channel. The `source_id` is the device's serial number, so LabRecorder picks a stream back up after a reconnect.
+- Changed LSL timestamps to follow the device clock on firmware 1.17 or later, accurate to a few milliseconds. On older firmware they are spaced at the sensor's rate instead of sharing the time the packet was pushed.
+- Changed LSL streams to close when their device disconnects, and memory downloads to no longer be published to LSL.
+- Changed `received_at` to count from one reading of the computer's clock at the acquisition start, so a clock adjustment during an acquisition no longer shows as a jump.
+- Changed `> configure` to refuse a `bandpass_high` that is not below half the sampling rate, with `invalid_argument`. For EMG at 500 Hz, give 249 or less, or leave it out.
+- Changed `> configure` to move a cutoff that a new `fs` cannot give, if the command leaves it out. EMG's 450 Hz `bandpass_high` becomes 249 Hz at 500 Hz, and returns when `fs` goes back up. The IMU's `lowpass` follows `fs` too.
+- Changed `> configure` to refuse a `bandpass_low` at or above `bandpass_high`.
+- Changed `> configure` to refuse an ECG or EMG `bandpass_low` above 11% of the sampling rate, the highest the device applies: 55 Hz at 500 Hz.
+
+### Removed
+
+- Removed `> configure low-latency` and `low_latency_mode`, since a device always streams in low latency. On firmware older than 1.17, `start` logs a warning that timestamps are nominal.
+- Removed `sensors` from `> info`. A sensor the device lacks has `null` in place of its settings.
+- Removed `timestamps` from `status`, `start_time` and `memory` packets, where it held the arrival time. Read `received_at` instead.
+- Removed `start_packet` and `device_info` packets from the data output; `> info` reports what they carried.
+- Removed the `fs` attribute from the HDF5 `event` group, since events are irregular.
+
+### Fixed
+
+- Fixed a refused `> configure` command applying some of its settings.
+- Fixed ECG recording with EMG's mains notch frequency, or none, when the two were set differently.
+- Fixed the default EMG bandpass filter running up to 450 Hz at a sampling rate of 500 Hz, above the 250 Hz the rate can represent. It now ends at 249 Hz there, and `> info` shows the value in use.
+- Fixed `> start` reporting success when the device ignored the start. It now answers with the error kind `not_started` after up to 3 s.
+- Fixed commands such as `> erase-memory`, `> start` and `> stop` reporting success when the connection had just dropped. They now answer with an error.
+- Fixed a lost connection going unnoticed until a command was sent. The bridge now disconnects the device within about 2 s, sends a `connection_lost` packet and marks the recording `interrupted`.
+- Fixed sample timestamps stretching when the sampling rate changed during a recording or a download moved on to the next stored recording.
+- Fixed an export right after `> download-memory` missing the end of the recording.
+- Fixed `> download-memory` over Bluetooth waiting forever when the device sends no recording data. It now fails after 10 s without any.
+- Fixed a long CSV export dropping data from devices still recording.
+- Fixed `> list` answering with an empty list when Bluetooth or the serial ports could not be queried. It now reports the error.
+- Fixed `> download-memory` on a SiFiBand or SiFiBand Focus, which have no memory, by refusing it with the error kind `unsupported`.
+- Fixed `> buffer export` naming the format `Csv` or `Hdf5` in its reply instead of `csv` or `hdf5`.
+- Fixed an event sent within 50 ms of `> stop` never being recorded, on firmware 1.17 or later. Such a `> stop` now waits up to 100 ms.
 
 ## 2.0.6 - 2026-12-26
 
