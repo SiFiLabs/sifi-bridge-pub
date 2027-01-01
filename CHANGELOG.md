@@ -2,6 +2,16 @@
 
 This file summarizes the changes of every SiFi Bridge release.
 
+## 3.0.1 - 2026-12-31
+
+### Fixed
+
+- Fixed a `for packet in stream` loop in Python waiting forever after `bridge.close()` or the end of a `with` block. The loop now ends.
+- Fixed a failed CSV export damaging the files of an earlier one.
+- Fixed a crash when importing an HDF5 file with a channel shorter than its timestamps, and partial acquisitions left behind by a failed import.
+- Fixed `trace()` returning `NaN` for a whole stretch when only some of its samples were lost. `samples()` still has each lost sample as `NaN`.
+- Fixed `trace()` moving points it had already returned as a live window scrolls. Points for the same window can differ from 3.0.0.
+
 ## 3.0.0 - 2026-12-30
 
 This release includes a native Python package, device-clock timestamps with conversion to computer time, per-sensor LSL streams with events, and buffer commands that work one acquisition at a time. The Changed and Removed sections list what a script or analysis written for 2.0 must adapt to.
